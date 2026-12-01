@@ -10,11 +10,16 @@
 <section id="gate"><h1>Dip’s Reading List</h1><p>Sign in with your invited Google account to browse the list.</p><button id="signin" class="primary" disabled>Sign in with Google</button></section>
 <p id="message" role="status" hidden></p>
 <section id="library" hidden>
-<div class="heading"><div><p class="eyebrow" id="count"></p><h1 id="title">Reading list</h1></div><button id="add" class="primary" hidden>Add book</button></div>
+<div class="heading"><div><p class="eyebrow" id="count"></p><h1 id="title">Reading list</h1></div><button id="add" class="primary" hidden>Add book</button><button id="edit-about" class="primary" hidden>Edit About me</button></div>
 <div id="filters" class="filters">
 <label>Search books<input id="search" type="search" placeholder="Title or author"></label>
 <label>Genre<select id="genre"></select></label><label>Author<select id="author"></select></label><label>Year finished<select id="year"></select></label><button id="clear">Clear filters</button>
 </div>
+<form id="about-form" hidden>
+<label>Introduction<textarea name="about" rows="5" maxlength="2000" required></textarea></label>
+<p id="about-message" role="status" hidden></p>
+<div class="actions"><button type="button" id="cancel-about">Cancel</button><button type="submit" class="primary">Save introduction</button></div>
+</form>
 <div id="cards"></div>
 <div class="actions"><button id="export-books" hidden>Export launch list</button><button id="import-books" hidden>Import launch list</button><input id="launch-file" type="file" accept=".json,application/json" hidden></div>
 </section>

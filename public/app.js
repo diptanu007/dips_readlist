@@ -4,6 +4,9 @@ const $ = id => document.getElementById(id);
 const editor = $('editor');
 const form = $('book-form');
 const submit = form.querySelector('[type=submit]');
+const aboutForm = $('about-form');
+const aboutInput = aboutForm.elements.about;
+const aboutSubmit = aboutForm.querySelector('[type=submit]');
 editor.addEventListener('cancel', event => {
   if (submit.disabled) event.preventDefault();
 });
@@ -16,6 +19,7 @@ let owner = false;
 let active = false;
 let editId;
 let persist;
+let persistAbout;
 let importBooks;
 let session = 0;
 
@@ -121,6 +125,10 @@ function render() {
   $('title').textContent = home ? 'Reading list' : view === '#reading' ? 'Reading now' : 'About me';
   $('filters').hidden = !home;
   $('add').hidden = !owner || view === '#about';
+  if (view !== '#about') aboutForm.hidden = true;
+  const editingAbout = view === '#about' && !aboutForm.hidden;
+  $('edit-about').hidden = !owner || view !== '#about' || editingAbout;
+  $('cards').hidden = editingAbout;
   const finished = books.filter(book => book.status === 'finished')
     .sort((a, b) => (b.finishedMonth ?? '').localeCompare(a.finishedMonth ?? ''));
   for (const key of filters) {
@@ -139,10 +147,55 @@ function render() {
   $('count').textContent = home ? visible.length + ' of ' + finished.length + ' finished' : '';
   $('cards').classList.toggle('book-grid', view !== '#about' && visible.length > 0);
   $('cards').replaceChildren(...(view === '#about'
-    ? [element('article', about || 'An introduction hasn’t been added yet.')]
+    ? [element('article', about || 'An introduction hasn’t been added yet.', 'about-copy')]
     : visible.length ? visible.map(card)
       : [element('p', home ? 'No finished books match this view.' : 'No books are currently being read.')]));
 }
+
+$('edit-about').onclick = () => {
+  if (!owner) return;
+  aboutInput.value = about;
+  $('about-message').hidden = true;
+  aboutForm.hidden = false;
+  render();
+  aboutInput.focus();
+};
+
+$('cancel-about').onclick = () => {
+  aboutForm.hidden = true;
+  render();
+  $('edit-about').focus();
+};
+
+aboutForm.onsubmit = async event => {
+  event.preventDefault();
+  if (!owner || aboutSubmit.disabled) return;
+  const introduction = aboutInput.value.trim();
+  const feedback = $('about-message');
+  if (!introduction) {
+    feedback.textContent = 'Enter an introduction.';
+    feedback.hidden = false;
+    return;
+  }
+  const current = session;
+  aboutInput.disabled = aboutSubmit.disabled = $('cancel-about').disabled = true;
+  feedback.hidden = true;
+  try {
+    await persistAbout(introduction);
+    if (current !== session) return;
+    about = introduction;
+    aboutForm.hidden = true;
+    render();
+    if (!$('edit-about').hidden) $('edit-about').focus();
+  } catch {
+    if (current === session) {
+      feedback.textContent = 'Couldn’t save the introduction. Try again.';
+      feedback.hidden = false;
+    }
+  } finally {
+    aboutInput.disabled = aboutSubmit.disabled = $('cancel-about').disabled = false;
+  }
+};
 
 function setStatus() {
   const finished = form.elements.status.value === 'finished';
@@ -268,6 +321,8 @@ async function connect() {
     await dbApi.setDoc(target, book);
     return target.id;
   };
+  persistAbout = introduction =>
+    dbApi.setDoc(ref('settings', 'profile'), { about: introduction }, { merge: true });
   importBooks = entries => dbApi.runTransaction(db, async transaction => {
     const targets = entries.map(entry => ref('books', entry.id));
     const snapshots = await Promise.all(targets.map(target => transaction.get(target)));
@@ -295,6 +350,8 @@ async function connect() {
     active = owner = false;
     books = [];
     about = '';
+    aboutForm.hidden = true;
+    aboutForm.reset();
     editor.close();
     $('signout').hidden = !user;
     $('signin').hidden = !!user;
@@ -368,7 +425,14 @@ if (demo) {
     edits = [];
   }
   books = [...sampleBooks.filter(book => !edits.some(edit => edit.id === book.id)), ...edits];
+  const aboutKey = 'dips-reading-list-preview-about';
   about = sampleAbout;
+  try {
+    about = localStorage.getItem(aboutKey) ?? sampleAbout;
+  } catch {
+    // The preview can still display its sample introduction without storage.
+  }
+  persistAbout = async introduction => localStorage.setItem(aboutKey, introduction);
   active = owner = true;
   persist = async (id, book) => {
     const entry = { ...book, id: id ?? crypto.randomUUID() };
