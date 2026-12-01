@@ -1,0 +1,386 @@
+import firebaseConfig from './firebase-config.js';
+
+const $ = id => document.getElementById(id);
+const editor = $('editor');
+const form = $('book-form');
+const submit = form.querySelector('[type=submit]');
+editor.addEventListener('cancel', event => {
+  if (submit.disabled) event.preventDefault();
+});
+const filters = ['genre', 'author', 'year'];
+const demo = ['localhost', '127.0.0.1'].includes(location.hostname)
+  && new URLSearchParams(location.search).has('demo');
+let books = [];
+let about = '';
+let owner = false;
+let active = false;
+let editId;
+let persist;
+let importBooks;
+let session = 0;
+
+function message(text) {
+  $('message').textContent = text;
+  $('message').hidden = !text;
+}
+
+function element(tag, text, className) {
+  const node = document.createElement(tag);
+  node.textContent = text;
+  if (className) node.className = className;
+  return node;
+}
+
+function monthLabel(month) {
+  return new Intl.DateTimeFormat('en', { month: 'long', year: 'numeric', timeZone: 'UTC' })
+    .format(new Date(month + '-01T00:00:00Z'));
+}
+
+const illustratedTitles = new Set([
+  'the-long-way-home',
+  'easily-amused',
+  'a-scattered-life',
+  'good-man-dalton',
+  'the-neighbors',
+  'message-in-the-sand',
+  'the-passenger',
+  'sleepless',
+  'dear-child',
+  'fight-or-flight',
+  'things-not-seen',
+]);
+
+function card(book) {
+  const article = element('article', '', 'book');
+  const cover = element('div', '', 'cover');
+  cover.setAttribute('aria-hidden', 'true');
+  const palette = [...book.id].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % 5;
+  cover.dataset.palette = palette;
+  cover.append(element('span', book.title), element('small', book.author));
+  const coverKey = book.title.toLowerCase().trim().replace(/[^a-z0-9]+/g, '-').replace(/-$/, '');
+  if (book.coverImage || illustratedTitles.has(coverKey)) {
+    const image = document.createElement('img');
+    image.className = 'cover-image';
+    image.alt = '';
+    image.loading = 'lazy';
+    image.addEventListener('error', () => image.replaceWith(cover), { once: true });
+    image.src = book.coverImage || './covers/' + coverKey + '.jpeg';
+    article.append(image);
+  } else {
+    article.append(cover);
+  }
+  const heading = element('div', '', 'heading');
+  heading.append(element('h2', book.title));
+  if (owner) {
+    const edit = element('button', 'Edit');
+    edit.setAttribute('aria-label', 'Edit ' + book.title);
+    edit.onclick = () => openEditor(book);
+    heading.append(edit);
+  }
+  article.append(heading, element('p', [
+    book.author, book.genre, book.finishedMonth && monthLabel(book.finishedMonth)
+  ].filter(Boolean).join(' · '), 'meta'));
+  if (book.status === 'finished') {
+    for (const [label, value] of [['One Sentence', book.overview], ['Discovery', book.opinion]]) {
+      if (!value) continue;
+      const paragraph = element('p', '');
+      paragraph.append(element('strong', label + ' · '), document.createTextNode(value));
+      article.append(paragraph);
+    }
+    const ratings = element('div', '', 'ratings');
+    if (book.content != null) ratings.append(element('span', 'Storytelling ' + book.content + '/5'));
+    if (book.engagement != null) ratings.append(element('span', 'Connection ' + book.engagement + '/5'));
+    if (ratings.childElementCount) article.append(ratings);
+  }
+  return article;
+}
+
+function field(book, key) {
+  return key === 'year' ? book.finishedMonth?.slice(0, 4) : book[key];
+}
+
+function render() {
+  $('export-books').hidden = !active || !demo;
+  $('import-books').hidden = !active || !owner || demo;
+  $('library').hidden = !active;
+  $('gate').hidden = active;
+  document.querySelector('nav').hidden = !active;
+  if (!active) {
+    $('cards').replaceChildren();
+    $('search').value = '';
+    for (const key of filters) $(key).replaceChildren();
+    $('count').textContent = '';
+    return;
+  }
+  const view = ['#about', '#reading'].includes(location.hash) ? location.hash : '#home';
+  for (const link of document.querySelectorAll('nav a')) {
+    if (link.hash === view) link.setAttribute('aria-current', 'page');
+    else link.removeAttribute('aria-current');
+  }
+  const home = view === '#home';
+  $('title').textContent = home ? 'Reading list' : view === '#reading' ? 'Reading now' : 'About me';
+  $('filters').hidden = !home;
+  $('add').hidden = !owner || view === '#about';
+  const finished = books.filter(book => book.status === 'finished')
+    .sort((a, b) => (b.finishedMonth ?? '').localeCompare(a.finishedMonth ?? ''));
+  for (const key of filters) {
+    const select = $(key);
+    const previous = select.value;
+    const values = [...new Set(finished.map(book => field(book, key)).filter(Boolean))].sort();
+    if (key === 'year') values.reverse();
+    select.replaceChildren(new Option('All', ''), ...values.map(value => new Option(value, value)));
+    if (values.includes(previous)) select.value = previous;
+  }
+  const query = $('search').value.trim().toLowerCase();
+  const visible = home ? finished.filter(book =>
+    (book.title + ' ' + book.author).toLowerCase().includes(query)
+    && filters.every(key => !$(key).value || field(book, key) === $(key).value))
+    : books.filter(book => book.status === 'reading').sort((a, b) => a.title.localeCompare(b.title));
+  $('count').textContent = home ? visible.length + ' of ' + finished.length + ' finished' : '';
+  $('cards').classList.toggle('book-grid', view !== '#about' && visible.length > 0);
+  $('cards').replaceChildren(...(view === '#about'
+    ? [element('article', about || 'An introduction hasn’t been added yet.')]
+    : visible.length ? visible.map(card)
+      : [element('p', home ? 'No finished books match this view.' : 'No books are currently being read.')]));
+}
+
+function setStatus() {
+  const finished = form.elements.status.value === 'finished';
+  $('finished').hidden = !finished;
+  $('finished').disabled = !finished;
+}
+
+function openEditor(book) {
+  form.reset();
+  editId = book?.id;
+  $('form-title').textContent = book ? 'Edit book' : 'Add book';
+  $('save-message').textContent = '';
+  if (book) {
+    for (const input of form.querySelectorAll('[name]')) input.value = book[input.name] ?? '';
+  } else if (location.hash === '#reading') {
+    form.elements.status.value = 'reading';
+  }
+  setStatus();
+  editor.showModal();
+}
+
+form.elements.status.onchange = setStatus;
+$('add').onclick = () => openEditor();
+$('cancel').onclick = () => editor.close();
+for (const key of filters) $(key).onchange = render;
+$('search').oninput = render;
+$('clear').onclick = () => {
+  $('search').value = '';
+  for (const key of filters) $(key).value = '';
+  render();
+};
+window.addEventListener('hashchange', render);
+
+async function prepareCover(file) {
+  if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 10 * 1024 * 1024) {
+    throw new Error('Choose a JPEG, PNG, or WebP image up to 10 MB.');
+  }
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src = url;
+    await image.decode();
+    const scale = Math.min(1, 480 / image.width, 640 / image.height);
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(image.width * scale));
+    canvas.height = Math.max(1, Math.round(image.height * scale));
+    const context = canvas.getContext('2d', { alpha: false });
+    context.fillStyle = '#fff';
+    context.fillRect(0, 0, canvas.width, canvas.height);
+    context.drawImage(image, 0, 0, canvas.width, canvas.height);
+    const cover = canvas.toDataURL('image/jpeg', 0.75);
+    if (cover.length > 200000) throw new Error('Cover is too large.');
+    return cover;
+  } catch {
+    throw new Error('Couldn’t prepare this cover. Try a smaller JPEG, PNG, or WebP.');
+  } finally {
+    URL.revokeObjectURL(url);
+  }
+}
+
+form.onsubmit = async event => {
+  event.preventDefault();
+  if (!owner) return;
+  const book = Object.fromEntries(new FormData(form));
+  for (const key of Object.keys(book)) book[key] = book[key].trim();
+  if (!book.title || !book.author || !book.genre) {
+    $('save-message').textContent = 'Enter a title, author, and genre.';
+    return;
+  }
+  if (book.status === 'finished') {
+    if (book.finishedMonth && !/^[1-9][0-9]{3}-(0[1-9]|1[0-2])$/.test(book.finishedMonth)) {
+      $('save-message').textContent = 'Enter the finish month in YYYY-MM format.';
+      return;
+    }
+    for (const key of ['content', 'engagement']) {
+      if (book[key]) book[key] = Number(book[key]);
+    }
+    for (const key of ['finishedMonth', 'overview', 'opinion', 'content', 'engagement']) {
+      if (book[key] === '') delete book[key];
+    }
+  }
+  const current = session;
+  submit.disabled = true;
+  $('cancel').disabled = true;
+  try {
+    const file = $('cover-file').files[0];
+    const existing = books.find(entry => entry.id === editId)?.coverImage;
+    const cover = file ? await prepareCover(file).catch(error => {
+      $('save-message').textContent = error.message;
+      return null;
+    }) : existing;
+    if (file && !cover) return;
+    if (current !== session) return;
+    if (cover) book.coverImage = cover;
+    const id = await persist(editId, book);
+    if (current !== session) return;
+    books = [...books.filter(entry => entry.id !== id), { ...book, id }];
+    editor.close();
+    $('search').value = '';
+    location.hash = book.status === 'finished' ? 'home' : 'reading';
+    for (const key of filters) $(key).value = '';
+    render();
+    message('Book saved.');
+  } catch {
+    if (current === session) $('save-message').textContent = 'Couldn’t save the book. Try again.';
+  } finally {
+    submit.disabled = false;
+    $('cancel').disabled = false;
+  }
+};
+
+async function connect() {
+  const base = 'https://www.gstatic.com/firebasejs/12.5.0/';
+  const [app, authApi, dbApi] = await Promise.all(
+    ['firebase-app.js', 'firebase-auth.js', 'firebase-firestore.js'].map(file => import(base + file))
+  );
+  const firebase = app.initializeApp(firebaseConfig);
+  const auth = authApi.getAuth(firebase);
+  const db = dbApi.getFirestore(firebase);
+  const ref = (collection, id) => dbApi.doc(db, collection, id);
+  persist = async (id, book) => {
+    const target = id ? ref('books', id) : dbApi.doc(dbApi.collection(db, 'books'));
+    await dbApi.setDoc(target, book);
+    return target.id;
+  };
+  importBooks = entries => dbApi.runTransaction(db, async transaction => {
+    const targets = entries.map(entry => ref('books', entry.id));
+    const snapshots = await Promise.all(targets.map(target => transaction.get(target)));
+    let added = 0;
+    entries.forEach(({ id, ...book }, index) => {
+      if (!snapshots[index].exists()) {
+        transaction.set(targets[index], book);
+        added++;
+      }
+    });
+    return added;
+  });
+  $('signin').disabled = false;
+  $('signin').onclick = async () => {
+    message('');
+    try { await authApi.signInWithPopup(auth, new authApi.GoogleAuthProvider()); }
+    catch { message('Google sign-in couldn’t be completed. Try again.'); }
+  };
+  $('signout').onclick = async () => {
+    try { await authApi.signOut(auth); }
+    catch { message('Couldn’t sign out. Try again.'); }
+  };
+  authApi.onAuthStateChanged(auth, async user => {
+    const current = ++session;
+    active = owner = false;
+    books = [];
+    about = '';
+    editor.close();
+    $('signout').hidden = !user;
+    $('signin').hidden = !!user;
+    message(user ? 'Checking your invitation…' : '');
+    render();
+    if (!user) return;
+    try {
+      const membership = await dbApi.getDocFromServer(ref('members', user.email));
+      if (current !== session) return;
+      if (!membership.exists()) {
+        message('This account hasn’t been invited. Sign out to switch accounts.');
+        return;
+      }
+      const [entries, profile] = await Promise.all([
+        dbApi.getDocsFromServer(dbApi.collection(db, 'books')),
+        dbApi.getDocFromServer(ref('settings', 'profile'))
+      ]);
+      if (current !== session) return;
+      owner = membership.data().role === 'owner';
+      books = entries.docs.map(entry => ({ ...entry.data(), id: entry.id }));
+      about = profile.data()?.about ?? '';
+      active = true;
+      message('');
+      render();
+    } catch {
+      if (current === session) message('Couldn’t load the reading list. Refresh to try again.');
+    }
+  });
+}
+
+$('export-books').onclick = () => {
+  const url = URL.createObjectURL(new Blob([JSON.stringify({ books }, null, 2)], { type: 'application/json' }));
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = 'reading-list-launch.json';
+  link.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+};
+
+$('import-books').onclick = () => $('launch-file').click();
+$('launch-file').onchange = async event => {
+  const input = event.target;
+  const file = input.files[0];
+  input.value = '';
+  if (!file || !owner || demo) return;
+  $('import-books').disabled = true;
+  try {
+    const { books: entries } = JSON.parse(await file.text());
+    if (!Array.isArray(entries) || entries.length !== 12
+      || entries.some(entry => !entry || !/^[a-zA-Z0-9-]{1,100}$/.test(entry.id ?? ''))
+      || new Set(entries.map(entry => entry.id)).size !== entries.length) {
+      throw new Error('Choose an export containing 12 unique books.');
+    }
+    const added = await importBooks(entries);
+    message(added + ' books imported. Refresh to see the full list.');
+  } catch (error) {
+    message('Import failed. Check that you selected the 12-book launch export and that its book details are valid.');
+  } finally {
+    $('import-books').disabled = false;
+  }
+};
+
+if (demo) {
+  const { sampleBooks, sampleAbout } = await import('./demo.js');
+  const storageKey = 'dips-reading-list-preview-edits';
+  let edits = [];
+  try {
+    edits = JSON.parse(localStorage.getItem(storageKey) || '[]');
+    if (!Array.isArray(edits)) edits = [];
+  } catch {
+    edits = [];
+  }
+  books = [...sampleBooks.filter(book => !edits.some(edit => edit.id === book.id)), ...edits];
+  about = sampleAbout;
+  active = owner = true;
+  persist = async (id, book) => {
+    const entry = { ...book, id: id ?? crypto.randomUUID() };
+    const next = [...edits.filter(edit => edit.id !== entry.id), entry];
+    localStorage.setItem(storageKey, JSON.stringify(next));
+    edits = next;
+    return entry.id;
+  };
+  message('Local preview · Edits are saved in this browser');
+  render();
+} else if (firebaseConfig) {
+  connect().catch(() => message('Couldn’t connect to Firebase. Refresh to try again.'));
+} else {
+  message('Firebase configuration is required to enable sign-in.');
+}

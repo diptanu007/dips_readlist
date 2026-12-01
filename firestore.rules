@@ -1,0 +1,62 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function verifiedGoogle() {
+      return request.auth != null
+        && request.auth.token.firebase.sign_in_provider == 'google.com'
+        && request.auth.token.email_verified == true
+        && request.auth.token.email is string;
+    }
+
+    function isMember() {
+      return verifiedGoogle()
+        && exists(/databases/$(database)/documents/members/$(request.auth.token.email));
+    }
+
+    function isOwner() {
+      return isMember()
+        && get(/databases/$(database)/documents/members/$(request.auth.token.email)).data.role == 'owner';
+    }
+
+    function text(value, limit) {
+      return value is string && value.size() > 0 && value.size() <= limit
+        && value.matches('(?s).*[^\\s].*');
+    }
+
+    function rating(value) {
+      return value is int && value >= 1 && value <= 5;
+    }
+
+    function validBook(book) {
+      let common = ['title', 'author', 'genre', 'status'];
+      let review = ['finishedMonth', 'overview', 'opinion', 'content', 'engagement'];
+      return book.keys().hasAll(common)
+        && text(book.title, 200) && text(book.author, 160) && text(book.genre, 80)
+        && (!('coverImage' in book) || (book.coverImage is string
+          && book.coverImage.size() <= 200000
+          && book.coverImage.matches('data:image/jpeg;base64,[A-Za-z0-9+/]+={0,2}')))
+        && ((book.status == 'reading' && book.keys().hasOnly(common.concat(['coverImage'])))
+          || (book.status == 'finished'
+            && book.keys().hasOnly(common.concat(review).concat(['coverImage']))
+            && (!('finishedMonth' in book) || (book.finishedMonth is string
+              && book.finishedMonth.matches('[1-9][0-9]{3}-(0[1-9]|1[0-2])')))
+            && (!('overview' in book) || text(book.overview, 1200))
+            && (!('opinion' in book) || text(book.opinion, 1200))
+            && (!('content' in book) || rating(book.content))
+            && (!('engagement' in book) || rating(book.engagement))));
+    }
+
+    match /members/{email} {
+      allow get: if verifiedGoogle() && request.auth.token.email == email;
+    }
+
+    match /books/{bookId} {
+      allow read: if isMember();
+      allow create, update: if isOwner() && validBook(request.resource.data);
+    }
+
+    match /settings/profile {
+      allow get: if isMember();
+    }
+  }
+}

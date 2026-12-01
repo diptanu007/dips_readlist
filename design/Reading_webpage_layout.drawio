@@ -1,0 +1,46 @@
+<mxfile host="app.diagrams.net">
+  <diagram name="Page-1" id="V0_d94yyocBOmNW8-XP_">
+    <mxGraphModel dx="1414" dy="766" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="850" pageHeight="1100" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="IFAyOTOq51Om6VAjtjXA-1" parent="1" style="whiteSpace=wrap;html=1;aspect=fixed;align=right;labelPosition=left;verticalLabelPosition=bottom;verticalAlign=top;" value="&lt;div style=&quot;text-align: left;&quot;&gt;&lt;br&gt;&lt;/div&gt;" vertex="1">
+          <mxGeometry height="720" width="720" x="80" y="80" as="geometry" />
+        </mxCell>
+        <mxCell id="IFAyOTOq51Om6VAjtjXA-3" parent="1" style="rounded=1;whiteSpace=wrap;html=1;" value="Genre" vertex="1">
+          <mxGeometry height="30" width="80" x="210" y="100" as="geometry" />
+        </mxCell>
+        <mxCell id="IFAyOTOq51Om6VAjtjXA-4" parent="1" style="rounded=1;whiteSpace=wrap;html=1;" value="Home" vertex="1">
+          <mxGeometry height="30" width="80" x="110" y="100" as="geometry" />
+        </mxCell>
+        <mxCell id="IFAyOTOq51Om6VAjtjXA-5" parent="1" style="rounded=1;whiteSpace=wrap;html=1;" value="Author" vertex="1">
+          <mxGeometry height="30" width="80" x="310" y="100" as="geometry" />
+        </mxCell>
+        <mxCell id="IFAyOTOq51Om6VAjtjXA-6" parent="1" style="rounded=1;whiteSpace=wrap;html=1;" value="Year" vertex="1">
+          <mxGeometry height="30" width="80" x="420" y="100" as="geometry" />
+        </mxCell>
+        <mxCell id="IFAyOTOq51Om6VAjtjXA-7" parent="1" style="rounded=1;whiteSpace=wrap;html=1;" value="About me" vertex="1">
+          <mxGeometry height="30" width="80" x="660" y="100" as="geometry" />
+        </mxCell>
+        <mxCell id="IFAyOTOq51Om6VAjtjXA-8" parent="1" style="rounded=1;whiteSpace=wrap;html=1;" value="Reading now" vertex="1">
+          <mxGeometry height="30" width="80" x="520" y="100" as="geometry" />
+        </mxCell>
+        <mxCell id="IFAyOTOq51Om6VAjtjXA-9" parent="1" style="rounded=0;whiteSpace=wrap;html=1;" value="Reading list" vertex="1">
+          <mxGeometry height="30" width="120" x="110" y="190" as="geometry" />
+        </mxCell>
+        <mxCell id="IFAyOTOq51Om6VAjtjXA-11" parent="1" style="whiteSpace=wrap;html=1;aspect=fixed;" value="" vertex="1">
+          <mxGeometry height="440" width="440" x="110" y="230" as="geometry" />
+        </mxCell>
+        <mxCell id="IFAyOTOq51Om6VAjtjXA-12" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;" value="Book Name:&lt;div&gt;Author:&lt;/div&gt;&lt;div&gt;Year/month:&lt;/div&gt;&lt;div&gt;Opinion:&lt;/div&gt;&lt;div&gt;Rating(1-5):&lt;/div&gt;&lt;div&gt;&amp;nbsp; &amp;nbsp; Content:&lt;/div&gt;&lt;div&gt;&amp;nbsp; &amp;nbsp; intriguing:&lt;/div&gt;" vertex="1">
+          <mxGeometry height="109" width="409" x="121" y="260" as="geometry" />
+        </mxCell>
+        <mxCell id="IFAyOTOq51Om6VAjtjXA-14" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;" value="Book Name:&lt;div&gt;Author:&lt;/div&gt;&lt;div&gt;Year/month:&lt;/div&gt;&lt;div&gt;Opinion:&lt;/div&gt;&lt;div&gt;Rating(1-5):&lt;/div&gt;&lt;div&gt;&amp;nbsp; &amp;nbsp; Content:&lt;/div&gt;&lt;div&gt;&amp;nbsp; &amp;nbsp; intriguing:&lt;/div&gt;" vertex="1">
+          <mxGeometry height="109" width="409" x="121" y="395.5" as="geometry" />
+        </mxCell>
+        <mxCell id="IFAyOTOq51Om6VAjtjXA-15" parent="1" style="rounded=1;whiteSpace=wrap;html=1;align=left;" value="Book Name:&lt;div&gt;Author:&lt;/div&gt;&lt;div&gt;Year/month:&lt;/div&gt;&lt;div&gt;Opinion:&lt;/div&gt;&lt;div&gt;Rating(1-5):&lt;/div&gt;&lt;div&gt;&amp;nbsp; &amp;nbsp; Content:&lt;/div&gt;&lt;div&gt;&amp;nbsp; &amp;nbsp; intriguing:&lt;/div&gt;" vertex="1">
+          <mxGeometry height="109" width="409" x="121" y="530" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
