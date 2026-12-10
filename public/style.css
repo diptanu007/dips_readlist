@@ -140,7 +140,9 @@ h1 { font: 700 clamp(2.25rem, 5vw, 3.375rem)/1.06 var(--heading-font); letter-sp
 .book h2 { font: 700 1.125rem/1.22 var(--heading-font); }
 .book .heading { margin-top: 12px; gap: 8px; }
 .book .heading button { min-height: 34px; padding: 4px 10px; font-size: 13px; }
-.book .meta { font-size: 13px; margin-bottom: 4px; }
+.book .meta { display: grid; gap: 2px; font-size: 13px; margin-bottom: 4px; }
+.book-author { color: var(--accent-dark); font-size: 1.0625rem; font-weight: 700; }
+.book-genre { color: var(--copper); font-size: 1rem; font-weight: 600; }
 .cover {
   --cover-light: #d7e3fc;
   --cover-dark: #203e77;

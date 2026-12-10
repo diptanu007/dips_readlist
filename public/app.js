@@ -81,9 +81,12 @@ function card(book) {
     edit.onclick = () => openEditor(book);
     heading.append(edit);
   }
-  article.append(heading, element('p', [
-    book.author, book.genre, book.finishedMonth && monthLabel(book.finishedMonth)
-  ].filter(Boolean).join(' · '), 'meta'));
+  const metadata = element('div', '', 'meta');
+  if (book.author) metadata.append(element('div', book.author, 'book-author'));
+  if (book.genre) metadata.append(element('div', book.genre, 'book-genre'));
+  if (book.finishedMonth) metadata.append(element('div', monthLabel(book.finishedMonth)));
+  article.append(heading);
+  if (metadata.childElementCount) article.append(metadata);
   if (book.status === 'finished') {
     for (const [label, value] of [['One Sentence', book.overview], ['Discovery', book.opinion]]) {
       if (!value) continue;
