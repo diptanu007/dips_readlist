@@ -358,22 +358,43 @@ async function connect() {
     editor.close();
     $('signout').hidden = !user;
     $('signin').hidden = !!user;
-    message(user ? 'Checking your invitation…' : '');
+    message(user ? 'Checking your access…' : '');
     render();
     if (!user) return;
     try {
-      const membership = await dbApi.getDocFromServer(ref('members', user.email));
+      const memberRef = ref('members', user.email);
+      const membership = await dbApi.getDocFromServer(memberRef);
       if (current !== session) return;
-      if (!membership.exists()) {
-        message('This account hasn’t been invited. Sign out to switch accounts.');
+      const role = membership.data()?.role;
+      if (membership.exists() && !['owner', 'reader'].includes(role)) {
+        message('This account doesn’t have access. Sign out to switch accounts.');
         return;
       }
+      if (!membership.exists()) {
+        const token = new URLSearchParams(location.hash.slice(1)).get('join');
+        if (!token || !/^[a-f0-9]{64}$/.test(token)) {
+          message('Open your shared access link to join, or sign out to switch accounts.');
+          return;
+        }
+        try {
+          await dbApi.runTransaction(db, async transaction => {
+            const existing = await transaction.get(memberRef);
+            if (!existing.exists()) transaction.set(memberRef, { role: 'reader', shareToken: token });
+          });
+        } catch (error) {
+          if (error.code !== 'permission-denied') throw error;
+          if (current === session) message('This access link is invalid or has expired. Ask Dip for a new link.');
+          return;
+        }
+      }
+      if (current !== session) return;
+      if (location.hash.startsWith('#join=')) history.replaceState(null, '', '#home');
       const [entries, profile] = await Promise.all([
         dbApi.getDocsFromServer(dbApi.collection(db, 'books')),
         dbApi.getDocFromServer(ref('settings', 'profile'))
       ]);
       if (current !== session) return;
-      owner = membership.data().role === 'owner';
+      owner = role === 'owner';
       books = entries.docs.map(entry => ({ ...entry.data(), id: entry.id }));
       about = profile.data()?.about ?? '';
       active = true;

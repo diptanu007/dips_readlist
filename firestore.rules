@@ -10,12 +10,17 @@ service cloud.firestore {
 
     function isMember() {
       return verifiedGoogle()
-        && exists(/databases/$(database)/documents/members/$(request.auth.token.email));
+        && get(/databases/$(database)/documents/members/$(request.auth.token.email)).data.role in ['owner', 'reader'];
     }
 
     function isOwner() {
       return isMember()
         && get(/databases/$(database)/documents/members/$(request.auth.token.email)).data.role == 'owner';
+    }
+
+    function validShareLink(token) {
+      return token is string && token.matches('[a-f0-9]{64}')
+        && request.time < get(/databases/$(database)/documents/shareLinks/$(token)).data.expiresAt;
     }
 
     function text(value, limit) {
@@ -48,6 +53,10 @@ service cloud.firestore {
 
     match /members/{email} {
       allow get: if verifiedGoogle() && request.auth.token.email == email;
+      allow create: if verifiedGoogle() && request.auth.token.email == email
+        && request.resource.data.keys().hasOnly(['role', 'shareToken'])
+        && request.resource.data.role == 'reader'
+        && validShareLink(request.resource.data.shareToken);
     }
 
     match /books/{bookId} {
